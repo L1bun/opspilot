@@ -1,0 +1,50 @@
+name: CD
+
+on:
+  push:
+    branches: [main]
+    paths: ["app/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: write   # to commit the new image tag
+  id-token: write   # to get an OIDC token for AWS
+
+env:
+  AWS_REGION: us-east-1
+  ECR_REPOSITORY: opspilot
+
+jobs:
+  build-push:
+    runs-on: ubuntu-latest
+    if: ${{ vars.CD_ENABLED == 'true' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - id: ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: build and push
+        env:
+          REGISTRY: ${{ steps.ecr.outputs.registry }}
+        run: |
+          TAG=$(git rev-parse --short HEAD)
+          docker build -t $REGISTRY/$ECR_REPOSITORY:$TAG -f app/Dockerfile app
+          docker push $REGISTRY/$ECR_REPOSITORY:$TAG
+          echo "TAG=$TAG" >> $GITHUB_ENV
+          echo "REGISTRY=$REGISTRY" >> $GITHUB_ENV
+
+      # Argo CD watches the repo, so bumping the tag in values.yaml is the deploy.
+      - name: bump image tag
+        run: |
+          sed -i "s#^  repository:.*#  repository: $REGISTRY/$ECR_REPOSITORY#" deploy/helm/opspilot/values.yaml
+          sed -i "s#^  tag:.*#  tag: \"$TAG\"#" deploy/helm/opspilot/values.yaml
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -am "deploy: opspilot $TAG [skip ci]"
+          git push

@@ -1,0 +1,10 @@
+environment        = "prod"
+vpc_cidr           = "10.30.0.0/16"
+az_count           = 3
+single_nat_gateway = false
+instance_types     = ["m6i.large"]
+node_min           = 2
+node_desired       = 3
+node_max           = 6
+admin_cidrs        = ["0.0.0.0/0"] # replace with your office/VPN range
+create_github_oidc = false

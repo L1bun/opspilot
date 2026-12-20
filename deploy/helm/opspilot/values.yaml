@@ -1,0 +1,58 @@
+replicaCount: 2
+
+image:
+  repository: 123456789012.dkr.ecr.us-east-1.amazonaws.com/opspilot  # replaced by CD
+  tag: "0.1.0"
+  pullPolicy: IfNotPresent
+
+serviceAccount:
+  create: true
+  name: opspilot
+  # IRSA role from `terraform output app_role_arn`
+  roleArn: ""
+
+env:
+  AWS_REGION: us-east-1
+  BEDROCK_MODEL_ID: anthropic.claude-3-5-sonnet-20240620-v1:0
+  BEDROCK_EMBED_MODEL_ID: amazon.titan-embed-text-v2:0
+  MOCK_BEDROCK: "false"
+  MOCK_K8S: "false"
+
+# Slack webhook etc. come from Vault through the External Secrets Operator, never from values files.
+externalSecret:
+  enabled: false
+  secretStore: vault-backend
+  vaultPath: secret/data/opspilot
+  keys: [SLACK_WEBHOOK_URL]
+
+service:
+  type: ClusterIP
+  port: 80
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 256Mi
+  limits:
+    cpu: 500m
+    memory: 512Mi
+
+autoscaling:
+  enabled: true
+  minReplicas: 2
+  maxReplicas: 5
+  targetCPUUtilizationPercentage: 70
+
+podDisruptionBudget:
+  minAvailable: 1
+
+serviceMonitor:
+  enabled: true
+  interval: 30s
+
+networkPolicy:
+  enabled: true
+
+nodeSelector: {}
+tolerations: []
+affinity: {}

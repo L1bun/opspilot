@@ -1,0 +1,6 @@
+apiVersion: v2
+name: opspilot
+description: AI incident assistant for Kubernetes, powered by Amazon Bedrock
+type: application
+version: 0.1.0
+appVersion: "0.1.0"

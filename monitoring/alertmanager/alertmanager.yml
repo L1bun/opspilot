@@ -1,0 +1,11 @@
+route:
+  receiver: opspilot
+  group_by: [alertname, namespace]
+  group_wait: 30s
+  repeat_interval: 4h
+
+receivers:
+  - name: opspilot
+    webhook_configs:
+      - url: http://opspilot:8080/webhook/alertmanager
+        send_resolved: false

@@ -1,0 +1,33 @@
+groups:
+  - name: kubernetes
+    rules:
+      - alert: KubePodCrashLooping
+        expr: increase(kube_pod_container_status_restarts_total[15m]) > 3
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Pod {{ $labels.namespace }}/{{ $labels.pod }} is crash looping"
+          description: "Pod {{ $labels.pod }} restarted {{ $value }} times in 15 minutes."
+
+      - alert: HighErrorRate
+        expr: |
+          sum(rate(http_requests_total{status=~"5.."}[5m])) by (service)
+            / sum(rate(http_requests_total[5m])) by (service) > 0.05
+        for: 10m
+        labels:
+          severity: critical
+        annotations:
+          summary: "{{ $labels.service }} is returning more than 5% errors"
+          description: "5xx rate for {{ $labels.service }} is {{ $value | humanizePercentage }}."
+
+  - name: opspilot
+    rules:
+      - alert: OpsPilotSlowDiagnosis
+        expr: histogram_quantile(0.95, sum(rate(opspilot_diagnosis_seconds_bucket[10m])) by (le)) > 20
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "OpsPilot p95 diagnosis time is over 20s"
+          description: "Check Bedrock latency/throttling in CloudWatch."
